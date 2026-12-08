@@ -58,13 +58,42 @@ def read_api_level(csproj: str) -> int:
     return int(match.group(1))
 
 
-def check_tag(tag: str, version: str) -> None:
+def read_testing_version(csproj: str, version: str) -> str | None:
+    """The testing build's version, or None when there is no testing build to advertise.
+
+    Only advertised while newer than the release: once a release overtakes it, Dalamud would
+    ignore it anyway, and leaving a stale one in the csproj should not need a cleanup commit.
+    """
+    match = re.search(r"<TestingVersion>([^<]*)</TestingVersion>", csproj)
+    testing = match.group(1).strip() if match else ""
+    if not testing:
+        return None
+    if not re.fullmatch(r"\d+(\.\d+){3}", testing):
+        fail(f"<TestingVersion> {testing} is not a four-part version like 0.19.0.1")
+    if parts(testing) <= parts(version):
+        return None
+    return testing
+
+
+def parts(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def check_tag(tag: str, version: str, testing: str | None) -> None:
     """Refuse to publish a tag that disagrees with the built version.
 
     Tagging v0.12.0 while the csproj still says 0.11.0.0 produces a release Dalamud will
     never offer as an update, because AssemblyVersion is what it compares. Cheap to catch
-    here, confusing to diagnose later.
+    here, confusing to diagnose later. A testing tag carries all four parts and is checked
+    against <TestingVersion> instead.
     """
+    if tag.startswith("testing-"):
+        if testing is None:
+            fail(f"tag {tag} is a testing tag, but the csproj advertises no testing build")
+        if tag.removeprefix("testing-v") != testing:
+            fail(f"tag {tag} does not match <TestingVersion> {testing}; bump one of them")
+        return
+
     wanted = tag.lstrip("vV").split(".")
     have = version.split(".")
     if wanted[:3] != have[:3]:
@@ -77,9 +106,10 @@ def main() -> None:
 
     version = read_version(csproj)
     api_level = read_api_level(csproj)
+    testing = read_testing_version(csproj, version)
 
     if "--check-tag" in sys.argv:
-        check_tag(sys.argv[sys.argv.index("--check-tag") + 1], version)
+        check_tag(sys.argv[sys.argv.index("--check-tag") + 1], version, testing)
 
     # The csproj carries four parts and the tag three, so the tag is derived rather than read
     # from the environment - this has to produce the same manifest run by hand as it does in CI.
@@ -102,11 +132,16 @@ def main() -> None:
         "LastUpdate": 0,
         "DownloadLinkInstall": download,
         "DownloadLinkUpdate": download,
-        "DownloadLinkTesting": download,
+        "DownloadLinkTesting": f"{REPO}/releases/download/testing-v{testing}/{ASSET}" if testing else download,
         "IconUrl": f"https://raw.githubusercontent.com/Spibane/DungeonDrip/{BRANCH}/images/icon.png",
         "Tags": manifest.get("Tags", []),
         "CategoryTags": manifest.get("CategoryTags", []),
     }
+
+    # Only players who opted in to testing builds are offered this, and only while it is newer.
+    if testing:
+        entry["TestingAssemblyVersion"] = testing
+        entry["TestingDalamudApiLevel"] = api_level
 
     rendered = json.dumps([entry], indent=2) + "\n"
 

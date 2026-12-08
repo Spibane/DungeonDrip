@@ -48,6 +48,11 @@ https://raw.githubusercontent.com/Spibane/DungeonDrip/main/repo.json
 Dungeon Drip then appears in `/xlplugins` under **All Plugins**, and updates arrive the same
 way as any other plugin.
 
+To try features before they are released, turn on `/xlsettings` → **Experimental** → **Get plugin
+testing builds**, then in `/xlplugins` find Dungeon Drip under **Installed Plugins** and turn on
+**Receive plugin testing versions**. You get a testing build whenever one is newer than the release,
+and drop back to releases once the next one overtakes it.
+
 Dalamud offers only minimal support for third-party repositories and would rather the official list
 were used, so treat this as temporary — it goes away once the official submission lands.
 
@@ -912,6 +917,29 @@ version number. A pinned link is simply absent until the release exists, which f
 Three things the workflow refuses to do, each of which produces a release Dalamud silently
 ignores: publish a tag that is not on `main`, publish a tag whose version disagrees with the
 csproj, and publish when `repo.json` does not match either.
+
+### Testing builds
+
+A testing build is offered only to players who opted in (see [Installing](#installing)). It is the
+same pull-request-then-tag routine with a different tag, and `<Version>` does not move:
+
+| File | Change |
+| --- | --- |
+| `DungeonDrip/DungeonDrip.csproj` | `<TestingVersion>`: the current release with its fourth number bumped, e.g. `0.19.0.1` |
+| `repo.json` | `python tools/make-repo-json.py` |
+
+```bash
+git tag testing-v0.19.0.1 && git push origin testing-v0.19.0.1
+```
+
+The workflow builds that tag as version `0.19.0.1` and publishes it as a GitHub pre-release, with the
+changelog's top section (normally `### Unreleased`) as its notes. `repo.json` gains
+`TestingAssemblyVersion` and a `DownloadLinkTesting` pinned to the testing tag, and keeps pointing
+everyone else at the release.
+
+**The fourth number is what makes it safe.** The next release (`0.20.0.0`) is newer than every
+`0.19.0.x`, so testers are carried back onto it without anyone clearing `<TestingVersion>`; the
+generator stops advertising a testing build as soon as it is no longer ahead of `<Version>`.
 
 ## CI
 
