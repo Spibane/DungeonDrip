@@ -15,7 +15,7 @@
     "LastUpdate": 0,
     "DownloadLinkInstall": "https://github.com/Spibane/DungeonDrip/releases/download/v0.19.0/DungeonDrip.zip",
     "DownloadLinkUpdate": "https://github.com/Spibane/DungeonDrip/releases/download/v0.19.0/DungeonDrip.zip",
-    "DownloadLinkTesting": "https://github.com/Spibane/DungeonDrip/releases/download/v0.19.0/DungeonDrip.zip",
+    "DownloadLinkTesting": "https://github.com/Spibane/DungeonDrip/releases/download/testing-v0.19.0.1/DungeonDrip.zip",
     "IconUrl": "https://raw.githubusercontent.com/Spibane/DungeonDrip/main/images/icon.png",
     "Tags": [
       "glamour",
@@ -28,6 +28,8 @@
     ],
     "CategoryTags": [
       "inventory"
-    ]
+    ],
+    "TestingAssemblyVersion": "0.19.0.1",
+    "TestingDalamudApiLevel": 15
   }
 ]
