@@ -51,6 +51,18 @@ internal static class DutyPresenterRoulettes
             rows.Add(Row(advice));
 
         built.Add(new TableNode(new RouletteTableModel(Headings, Weights, rows)));
+
+        var picks = plugin.Configuration.QueuePicks;
+        built.Add(new SpacingNode());
+        built.Add(new TextNode(
+            picks.Count == 0
+                ? $"Queueing for specific duties? Look up to {Configuration.MaxQueuePicks} and add each " +
+                  "to your queue picks to get a role for them together."
+                : $"Your picks: {string.Join(", ", picks.Select(territory => plugin.Duties?.NameOf(territory) ?? $"Territory {territory}"))}. " +
+                  "Look one up to remove it.",
+            ColourRole.Muted,
+            Wrap: true));
+
         return built;
     }
 

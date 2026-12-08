@@ -347,6 +347,22 @@ public sealed class Plugin : IDalamudPlugin
 
     public void InvalidateReport() => reportDirty = true;
 
+    /// <summary>Adds a duty to the queue picks, or takes it out if it is already there.</summary>
+    public void ToggleQueuePick(uint territoryId)
+    {
+        var picks = Configuration.QueuePicks;
+        if (!picks.Remove(territoryId))
+        {
+            if (picks.Count >= Configuration.MaxQueuePicks)
+                return;
+
+            picks.Add(territoryId);
+        }
+
+        Configuration.Save();
+        advice = null;
+    }
+
     public void ToggleConfigUi() => ui.ToggleConfig();
 
     public void ToggleMainUi() => ui.ToggleMain();

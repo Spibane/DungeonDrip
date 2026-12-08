@@ -220,6 +220,26 @@ internal static class DutyPresenter
         return built;
     }
 
+    /// <summary>Puts this duty in or out of the hand-picked pool the roulette table advises on.</summary>
+    public static IReadOnlyList<Node> QueuePick(Plugin plugin, DutyReport report)
+    {
+        var picks = plugin.Configuration.QueuePicks;
+        var picked = picks.Contains(report.TerritoryId);
+        var count = $"({picks.Count}/{Configuration.MaxQueuePicks})";
+
+        if (!picked && picks.Count >= Configuration.MaxQueuePicks)
+            return [new TextNode($"Queue picks are full {count} - remove one to add this duty.", ColourRole.Muted)];
+
+        return
+        [
+            new ButtonNode(
+                picked ? $"Remove from queue picks {count}" : $"Add to queue picks {count}",
+                () => plugin.ToggleQueuePick(report.TerritoryId),
+                Small: true,
+                Key: "queuePick"),
+        ];
+    }
+
     /// <summary>
     /// Names whichever role still needs the most from this duty.
     /// </summary>

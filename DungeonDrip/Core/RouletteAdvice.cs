@@ -61,9 +61,20 @@ public sealed class RouletteAdviceBuilder(
         var classJobs = Plugin.DataManager.GetExcelSheet<ClassJob>();
         var levels = new Dictionary<string, int>();
 
-        var advice = new List<RouletteAdvice>(duties.Roulettes.Count);
+        // Hand-picked duties are judged exactly like a roulette's pool, and first, since they are
+        // the ones the player asked about. Each duty still gates on its own level below.
+        var picks = configuration.QueuePicks
+            .Select(territory => new RouletteDuty(
+                territory, duties.TryGet(territory, out var condition) ? condition.ClassJobLevelRequired : (byte)0))
+            .ToList();
 
-        foreach (var pool in duties.Roulettes)
+        IEnumerable<RoulettePool> pools = picks.Count == 0
+            ? duties.Roulettes
+            : duties.Roulettes.Prepend(new RoulettePool("Your picks", picks.Min(duty => duty.Level), picks));
+
+        var advice = new List<RouletteAdvice>(duties.Roulettes.Count + 1);
+
+        foreach (var pool in pools)
         {
             var total = new Dictionary<RoleGroup, int>();
             var missing = new Dictionary<RoleGroup, int>();

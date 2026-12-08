@@ -241,6 +241,14 @@ public class Configuration : IPluginConfiguration
     /// </remarks>
     public List<string> OpenedGroups { get; set; } = [];
 
+    /// <summary>
+    /// Duties picked by hand to queue for together, as territory ids. Advised on as one extra pool
+    /// beside the roulettes; at most <see cref="MaxQueuePicks"/>, the duty finder's own limit.
+    /// </summary>
+    public List<uint> QueuePicks { get; set; } = [];
+
+    public const int MaxQueuePicks = 5;
+
     /// <summary>Age at which the cached Glamour Dresser snapshot starts warning.</summary>
     public int StaleAfterDays { get; set; } = 7;
 

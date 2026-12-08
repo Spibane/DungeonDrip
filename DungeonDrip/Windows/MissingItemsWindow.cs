@@ -112,6 +112,7 @@ public class MissingItemsWindow : Window
         }
 
         ImGuiRenderer.Draw(plugin, DutyPresenter.Summary(report));
+        ImGuiRenderer.Draw(plugin, DutyPresenter.QueuePick(plugin, report));
         ImGuiRenderer.Draw(plugin, DutyPresenter.RoleFocus(plugin, report), headers);
         ImGui.Separator();
 

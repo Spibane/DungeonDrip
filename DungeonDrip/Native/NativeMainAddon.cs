@@ -238,6 +238,7 @@ internal sealed unsafe class NativeMainAddon : IDisposable
         plugin.Configuration.ReadyToBuyOutfitsOnly,
         plugin.Configuration.ShowRoleSummary,
         plugin.Configuration.CollectionTab,
+        plugin.Configuration.QueuePicks.Count,
         plugin.Ownership.Revision,
         plugin.Duties != null,
         pickerOpen,
@@ -298,6 +299,7 @@ internal sealed unsafe class NativeMainAddon : IDisposable
         }
 
         Append(list, DutyPresenter.Summary(report));
+        Append(list, DutyPresenter.QueuePick(plugin, report));
         Append(list, DutyPresenter.RoleFocus(plugin, report));
         Append(list, [new RuleNode()]);
         Append(list, DutyPresenterLists.Items(plugin, report));
