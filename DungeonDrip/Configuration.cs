@@ -264,6 +264,9 @@ public class Configuration : IPluginConfiguration
     /// <summary>Which side of the loot window the companion sits on. Auto flips if space is tight.</summary>
     public PanelSide LootCompanionSide { get; set; } = PanelSide.Auto;
 
+    /// <summary>Show a panel beside the Duty Finder saying which role to queue as.</summary>
+    public bool ShowDutyFinderPanel { get; set; } = true;
+
     /// <summary>The panel beside vendor windows, marking which of their stock is collected.</summary>
     public PanelSettings VendorPanel { get; set; } = new();
 

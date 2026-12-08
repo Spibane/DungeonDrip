@@ -55,95 +55,96 @@ public sealed class RouletteAdviceBuilder(
     StorageEligibility storage,
     EquipLockFilter equipLocks)
 {
-    public IReadOnlyList<RouletteAdvice> Build(OwnershipView ownership, Configuration configuration)
+    /// <summary>Every roulette worth advising on, current content first.</summary>
+    public IReadOnlyList<RouletteAdvice> Build(OwnershipView ownership, Configuration configuration) =>
+        [.. duties.Roulettes.Select(pool => Build(pool, ownership, configuration))];
+
+    /// <summary>
+    /// A pool of duties picked by hand - the queue picks, or what is ticked in the Duty Finder -
+    /// judged exactly like a roulette's. There is no level for the pool as a whole, so each duty
+    /// gates on its own and the lowest of them stands in for the pool's.
+    /// </summary>
+    public RoulettePool PoolOf(string name, IReadOnlyList<uint> territories)
+    {
+        var picked = territories
+            .Select(territory => new RouletteDuty(
+                territory, duties.TryGet(territory, out var condition) ? condition.ClassJobLevelRequired : (byte)0))
+            .ToList();
+
+        return new RoulettePool(name, picked.Count == 0 ? (byte)0 : picked.Min(duty => duty.Level), picked);
+    }
+
+    public RouletteAdvice Build(RoulettePool pool, OwnershipView ownership, Configuration configuration)
     {
         var items = Plugin.DataManager.GetExcelSheet<Item>();
         var classJobs = Plugin.DataManager.GetExcelSheet<ClassJob>();
         var levels = new Dictionary<string, int>();
 
-        // Hand-picked duties are judged exactly like a roulette's pool, and first, since they are
-        // the ones the player asked about. Each duty still gates on its own level below.
-        var picks = configuration.QueuePicks
-            .Select(territory => new RouletteDuty(
-                territory, duties.TryGet(territory, out var condition) ? condition.ClassJobLevelRequired : (byte)0))
-            .ToList();
+        var total = new Dictionary<RoleGroup, int>();
+        var missing = new Dictionary<RoleGroup, int>();
+        var covered = 0;
 
-        IEnumerable<RoulettePool> pools = picks.Count == 0
-            ? duties.Roulettes
-            : duties.Roulettes.Prepend(new RoulettePool("Your picks", picks.Min(duty => duty.Level), picks));
-
-        var advice = new List<RouletteAdvice>(duties.Roulettes.Count + 1);
-
-        foreach (var pool in pools)
+        foreach (var duty in pool.Duties)
         {
-            var total = new Dictionary<RoleGroup, int>();
-            var missing = new Dictionary<RoleGroup, int>();
-            var covered = 0;
+            if (!loot.TryGetItems(duty.TerritoryId, out var itemIds))
+                continue;
 
-            foreach (var duty in pool.Duties)
+            covered++;
+
+            // A roulette sends nobody anywhere their job is too low for, so the whole duty drops
+            // out for a role with nothing levelled enough in it.
+            var needed = Math.Max(pool.RequiredLevel, duty.Level);
+
+            foreach (var itemId in itemIds)
             {
-                if (!loot.TryGetItems(duty.TerritoryId, out var itemIds))
+                if (!items.TryGetRow(itemId, out var item))
                     continue;
 
-                covered++;
+                // The same filters the missing list uses, so the two views cannot disagree about
+                // what counts as a piece worth having. The job filter is deliberately not among
+                // them - the whole question here is which job to queue as, so a pool cannot be
+                // judged by whichever job happens to be equipped.
+                if (!storage.MatchesScope(storage.Of(item), configuration.Scope))
+                    continue;
 
-                // A roulette sends nobody anywhere their job is too low for, so the whole duty drops
-                // out for a role with nothing levelled enough in it.
-                var needed = Math.Max(pool.RequiredLevel, duty.Level);
+                if (equipLocks.Hides(item, configuration))
+                    continue;
 
-                foreach (var itemId in itemIds)
+                var (slot, _) = EquipSlots.Describe(item.EquipSlotCategory.Value);
+                if (configuration.HideWeapons && EquipSlots.IsWeaponSlot(slot))
+                    continue;
+
+                var owned = MissingItems.Resolve(
+                    itemId, ownership, outfits.SetsContaining(itemId),
+                    configuration.OutfitOwnership, configuration.Scope) != OwnershipSource.None;
+
+                // The same headings the missing list uses, so a piece shared between roles is
+                // counted under each one that can roll on it, exactly as it is drawn there.
+                foreach (var group in jobRoles.GroupsFor(item.ClassJobCategory.RowId))
                 {
-                    if (!items.TryGetRow(itemId, out var item))
+                    if (LevelOf(group) < needed)
                         continue;
 
-                    // The same filters the missing list uses, so the two views cannot disagree about
-                    // what counts as a piece worth having. The job filter is deliberately not among
-                    // them - the whole question here is which job to queue as, so a pool cannot be
-                    // judged by whichever job happens to be equipped.
-                    if (!storage.MatchesScope(storage.Of(item), configuration.Scope))
-                        continue;
+                    total[group] = total.GetValueOrDefault(group) + 1;
 
-                    if (equipLocks.Hides(item, configuration))
-                        continue;
-
-                    var (slot, _) = EquipSlots.Describe(item.EquipSlotCategory.Value);
-                    if (configuration.HideWeapons && EquipSlots.IsWeaponSlot(slot))
-                        continue;
-
-                    var owned = MissingItems.Resolve(
-                        itemId, ownership, outfits.SetsContaining(itemId),
-                        configuration.OutfitOwnership, configuration.Scope) != OwnershipSource.None;
-
-                    // The same headings the missing list uses, so a piece shared between roles is
-                    // counted under each one that can roll on it, exactly as it is drawn there.
-                    foreach (var group in jobRoles.GroupsFor(item.ClassJobCategory.RowId))
-                    {
-                        if (LevelOf(group) < needed)
-                            continue;
-
-                        total[group] = total.GetValueOrDefault(group) + 1;
-
-                        if (!owned)
-                            missing[group] = missing.GetValueOrDefault(group) + 1;
-                    }
+                    if (!owned)
+                        missing[group] = missing.GetValueOrDefault(group) + 1;
                 }
             }
-
-            advice.Add(new RouletteAdvice(
-                pool.Name,
-                pool.RequiredLevel,
-                covered,
-                pool.Duties.Count,
-                [.. total
-                    .Select(entry => new RoleOdds(
-                        entry.Key.Label, entry.Key.Order,
-                        missing.GetValueOrDefault(entry.Key), entry.Value))
-                    .OrderByDescending(odds => odds.Share)
-                    .ThenByDescending(odds => odds.Missing)
-                    .ThenBy(odds => odds.Order)]));
         }
 
-        return advice;
+        return new RouletteAdvice(
+            pool.Name,
+            pool.RequiredLevel,
+            covered,
+            pool.Duties.Count,
+            [.. total
+                .Select(entry => new RoleOdds(
+                    entry.Key.Label, entry.Key.Order,
+                    missing.GetValueOrDefault(entry.Key), entry.Value))
+                .OrderByDescending(odds => odds.Share)
+                .ThenByDescending(odds => odds.Missing)
+                .ThenBy(odds => odds.Order)]);
 
         // The highest job in the role, since queueing as it only needs one job high enough.
         // Memoised: levelling is slow enough that reading it once per rebuild is plenty, and this

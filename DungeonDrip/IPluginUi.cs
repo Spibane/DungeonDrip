@@ -49,7 +49,8 @@ internal enum Surfaces
     DresserPanel = 1 << 1,
     ArmoirePanel = 1 << 2,
     MarketBoardPanel = 1 << 3,
-    LootCompanion = 1 << 4,
+    /// <summary>The small windows beside the Need/Greed roll and the Duty Finder.</summary>
+    Companions = 1 << 4,
 
     /// <summary>The duty view and the collection view, which are one window with two modes.</summary>
     /// <remarks>

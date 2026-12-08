@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DungeonDrip.Presentation;
 using DungeonDrip.Windows;
 using KamiToolKit;
 
@@ -25,7 +26,7 @@ internal sealed class NativeUi : IPluginUi
     private readonly IReadOnlyList<NativePanelAddon> panels;
 
     /// <summary>The loot companion, which is not a panel and does not share their base.</summary>
-    private readonly LootCompanionAddon? loot;
+    private readonly IReadOnlyList<CompanionAddon> companions;
 
     /// <summary>The main window, which is the only surface here the player opens.</summary>
     private readonly NativeMainAddon? main;
@@ -42,17 +43,17 @@ internal sealed class NativeUi : IPluginUi
 
     private NativeUi(
         Plugin plugin, GlyphTextures? glyphs, IReadOnlyList<NativePanelAddon> panels,
-        LootCompanionAddon? loot, NativeMainAddon? main)
+        IReadOnlyList<CompanionAddon> companions, NativeMainAddon? main)
     {
         this.glyphs = glyphs;
         this.panels = panels;
-        this.loot = loot;
+        this.companions = companions;
         this.main = main;
 
         var taken = panels.Count > 0 ? Surfaces.AddonPanels : Surfaces.None;
 
-        if (loot != null)
-            taken |= Surfaces.LootCompanion;
+        if (companions.Count > 0)
+            taken |= Surfaces.Companions;
 
         if (main != null)
             taken |= Surfaces.MainWindow;
@@ -88,7 +89,10 @@ internal sealed class NativeUi : IPluginUi
                 new DresserPanelAddon(plugin, glyphs),
                 new ArmoirePanelAddon(plugin, glyphs),
                 new MarketPanelAddon(plugin, glyphs),
-            ], new LootCompanionAddon(plugin, glyphs), new NativeMainAddon(plugin, glyphs));
+            ], [
+                new CompanionAddon(plugin, glyphs, CompanionSpec.Loot(plugin)),
+                new CompanionAddon(plugin, glyphs, CompanionSpec.DutyFinder(plugin)),
+            ], new NativeMainAddon(plugin, glyphs));
         }
         catch (System.Exception exception)
         {
@@ -152,7 +156,8 @@ internal sealed class NativeUi : IPluginUi
     public void Dispose()
     {
         main?.Dispose();
-        loot?.Dispose();
+        foreach (var companion in companions)
+            companion.Dispose();
 
         foreach (var panel in panels)
             panel.Dispose();

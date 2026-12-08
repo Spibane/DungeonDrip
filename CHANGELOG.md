@@ -2,6 +2,8 @@
 
 ### Unreleased
 - **The roulette table can advise on duties you pick yourself.** Look up a duty and press **Add to queue picks**; up to five, the duty finder's own limit. They appear as a "Your picks" row at the top of the table, ranked by role the same way a roulette is, with each duty still gated on its own level. The line under the table names what is picked; look one up again to remove it
+- **A panel beside the Duty Finder says which role to queue as.** It reads the duties ticked there and judges them together, then lists every roulette underneath, the same table the main window shows outside a duty. Hover a row for the breakdown by role. On by default; switch it off under **Settings → Duty Finder**. The ticked duties are read from the game's own Duty Finder state rather than its checkboxes, which only exist for the rows scrolled into view
+- The loot companion and the new panel are one window type underneath, so they size, anchor and redraw the same way in both looks
 
 ### v0.19.0 - 2026-11-04
 - **The Glamour Dresser tab names the stored outfits the Armoire would take.** A stored outfit is listed when the Armoire accepts every piece the set holds, with the pieces named on hover and those already in the Armoire marked; one whose pieces the Armoire already has in full is picked out in blue and sorted first, since its slot is duplicating the Armoire outright. The Armoire takes no outfit item - the Cabinet sheet lists none of the 1,089 - but 469 sets are made entirely of pieces it does take, so the move is the pieces going in one at a time and the set's dresser slot coming back. It is not counted in the "could be freed" headline, which only counts what costs nothing: a set moved into the Armoire stops being a set
