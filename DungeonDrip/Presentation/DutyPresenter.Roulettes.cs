@@ -46,13 +46,45 @@ internal static class DutyPresenterRoulettes
             "Or queue a roulette on whichever job stands to gain the most:", ColourRole.Focus));
         built.Add(new SpacingNode());
 
-        var rows = new List<RouletteRowModel>(plugin.Roulettes.Count);
-        foreach (var advice in plugin.Roulettes)
-            rows.Add(Row(advice));
+        built.Add(Table(plugin.QueuePicksAdvice is { } picked ? [picked, .. plugin.Roulettes] : plugin.Roulettes));
 
-        built.Add(new TableNode(new RouletteTableModel(Headings, Weights, rows)));
+        var picks = plugin.Configuration.QueuePicks;
+        built.Add(new SpacingNode());
+        built.Add(new TextNode(
+            picks.Count == 0
+                ? $"Queueing for specific duties? Look up to {Configuration.MaxQueuePicks} and add each " +
+                  "to your queue picks to get a role for them together."
+                : $"Your picks: {string.Join(", ", picks.Select(territory => plugin.Duties?.NameOf(territory) ?? $"Territory {territory}"))}. " +
+                  "Look one up to remove it.",
+            ColourRole.Muted,
+            Wrap: true));
+
         return built;
     }
+
+    /// <summary>The panel beside the Duty Finder: what is ticked there, then every roulette.</summary>
+    /// <remarks>
+    /// Refuses without a dresser snapshot, as the loot companion does: every piece would read as
+    /// uncollected and the table would confidently recommend nonsense.
+    /// </remarks>
+    public static IReadOnlyList<Node> DutyFinderPanel(Plugin plugin, IReadOnlyList<RouletteAdvice> advice)
+    {
+        if (!plugin.Ownership.HasDresserData)
+        {
+            return
+            [
+                new TextNode("No dresser data.", ColourRole.Warning),
+                new TextNode("Open your Glamour Dresser.", ColourRole.Warning),
+            ];
+        }
+
+        return advice.Count == 0
+            ? [new TextNode("No loot data yet.", ColourRole.Muted)]
+            : [Table(advice)];
+    }
+
+    private static TableNode Table(IReadOnlyList<RouletteAdvice> advice) =>
+        new(new RouletteTableModel(Headings, Weights, [.. advice.Select(Row)]));
 
     /// <remarks>
     /// A roulette with nothing to recommend answers in the second column and stops there. Filling
@@ -95,7 +127,7 @@ internal static class DutyPresenterRoulettes
             new TextNode(advice.Name),
             new TextNode(
                 advice.DutyCount == advice.PoolCount
-                    ? $"All {advice.PoolCount} duties in this roulette, counted."
+                    ? $"All {advice.PoolCount} duties here, counted."
                     : $"{advice.DutyCount} of {advice.PoolCount} duties - no loot list for the rest.",
                 ColourRole.Muted),
         };
@@ -126,7 +158,7 @@ internal static class DutyPresenterRoulettes
 
         tooltip.Add(new SpacingNode());
         tooltip.Add(new TextNode("Odds per piece you can roll on, not per run.", ColourRole.Muted));
-        tooltip.Add(new TextNode("Assumes every duty in the roulette is unlocked.", ColourRole.Muted));
+        tooltip.Add(new TextNode("Assumes every duty here is unlocked.", ColourRole.Muted));
 
         return tooltip;
     }

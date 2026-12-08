@@ -14,7 +14,7 @@ name: Release
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', 'testing-v*']
 
 # Creating the release needs this. Pushing does not happen at all.
 permissions:
@@ -55,8 +55,13 @@ jobs:
           Expand-Archive -Path dalamud.zip -DestinationPath dalamud
           echo "DALAMUD_HOME=$env:GITHUB_WORKSPACE\dalamud" >> $env:GITHUB_ENV
 
+      # A testing tag builds as the testing version, since that is the version Dalamud compares;
+      # the csproj's <Version> stays the release the testing build sits on top of.
       - name: Build
-        run: dotnet build DungeonDrip.sln -c Release --nologo
+        run: |
+          $version = @()
+          if ($env:GITHUB_REF_NAME -like 'testing-v*') { $version = @("-p:Version=$($env:GITHUB_REF_NAME -replace '^testing-v', '')") }
+          dotnet build DungeonDrip.sln -c Release --nologo @version
 
       # DalamudPackager always names its output latest.zip, and the platform folder depends
       # on how MSBuild resolved the solution configuration, so search rather than guess.
@@ -82,6 +87,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python tools\release-notes.py > notes.md
+          # A pre-release, so a testing build never becomes the repository's "latest" release.
+          $prerelease = @()
+          if ($env:GITHUB_REF_NAME -like 'testing-v*') { $prerelease = @('--prerelease') }
           gh release create $env:GITHUB_REF_NAME dist\DungeonDrip.zip `
             --title "Dungeon Drip $env:GITHUB_REF_NAME" `
-            --notes-file notes.md
+            --notes-file notes.md @prerelease

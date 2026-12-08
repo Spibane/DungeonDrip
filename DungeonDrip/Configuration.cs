@@ -241,6 +241,14 @@ public class Configuration : IPluginConfiguration
     /// </remarks>
     public List<string> OpenedGroups { get; set; } = [];
 
+    /// <summary>
+    /// Duties picked by hand to queue for together, as territory ids. Advised on as one extra pool
+    /// beside the roulettes; at most <see cref="MaxQueuePicks"/>, the duty finder's own limit.
+    /// </summary>
+    public List<uint> QueuePicks { get; set; } = [];
+
+    public const int MaxQueuePicks = 5;
+
     /// <summary>Age at which the cached Glamour Dresser snapshot starts warning.</summary>
     public int StaleAfterDays { get; set; } = 7;
 
@@ -255,6 +263,9 @@ public class Configuration : IPluginConfiguration
 
     /// <summary>Which side of the loot window the companion sits on. Auto flips if space is tight.</summary>
     public PanelSide LootCompanionSide { get; set; } = PanelSide.Auto;
+
+    /// <summary>Show a panel beside the Duty Finder saying which role to queue as.</summary>
+    public bool ShowDutyFinderPanel { get; set; } = true;
 
     /// <summary>The panel beside vendor windows, marking which of their stock is collected.</summary>
     public PanelSettings VendorPanel { get; set; } = new();

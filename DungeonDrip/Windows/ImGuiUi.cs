@@ -1,4 +1,5 @@
 using Dalamud.Interface.Windowing;
+using DungeonDrip.Presentation;
 
 namespace DungeonDrip.Windows;
 
@@ -38,8 +39,11 @@ internal sealed class ImGuiUi : IPluginUi
             windowSystem.AddWindow(mainWindow);
 
         // Always open; each decides for itself whether the addon it rides on is up.
-        if (!without.HasFlag(Surfaces.LootCompanion))
-            windowSystem.AddWindow(new LootCompanionWindow(plugin) { IsOpen = true });
+        if (!without.HasFlag(Surfaces.Companions))
+        {
+            windowSystem.AddWindow(new CompanionWindow(plugin, CompanionSpec.Loot(plugin)) { IsOpen = true });
+            windowSystem.AddWindow(new CompanionWindow(plugin, CompanionSpec.DutyFinder(plugin)) { IsOpen = true });
+        }
 
         if (!without.HasFlag(Surfaces.VendorPanel))
             windowSystem.AddWindow(new VendorPanelWindow(plugin) { IsOpen = true });

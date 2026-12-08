@@ -166,6 +166,9 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>What is up for a Need/Greed roll, for the companion window in either look.</summary>
     public LootRollWatcher Loot { get; }
 
+    /// <summary>What is ticked in the Duty Finder, for the panel beside it in either look.</summary>
+    public DutyFinderWatcher DutyFinder { get; }
+
     private readonly ContentFinderIndex contentFinder;
     private readonly JobRoleIndex jobRoles;
     private readonly LootObserver lootObserver;
@@ -193,6 +196,10 @@ public sealed class Plugin : IDalamudPlugin
     private DutyReportBuilder? reportBuilder;
     private RouletteAdviceBuilder? adviceBuilder;
     private IReadOnlyList<RouletteAdvice>? advice;
+    private RouletteAdvice? picksAdvice;
+    private IReadOnlyList<RouletteAdvice>? finderAdvice;
+    private IReadOnlyList<uint>? finderFrom;
+    private IReadOnlyList<RouletteAdvice>? finderRoulettes;
     private uint currentTerritory;
     private uint? pinnedTerritory;
     private DutyReport? report;
@@ -237,6 +244,7 @@ public sealed class Plugin : IDalamudPlugin
         Armoire = new ArmoireAddWatcher(this);
         Market = new MarketBoardWatcher(this);
         Loot = new LootRollWatcher(this);
+        DutyFinder = new DutyFinderWatcher(this);
         gameContextMenu = new GameContextMenu(this);
         tooltipLine = new ItemTooltipLine(this, SigScanner, GameInterop);
         Wiki = new WikiLootSource(configDirectory, Configuration, http);
@@ -297,6 +305,45 @@ public sealed class Plugin : IDalamudPlugin
     public IReadOnlyList<RouletteAdvice> Roulettes =>
         advice ??= adviceBuilder?.Build(Ownership.Current, Configuration) ?? [];
 
+    /// <summary>The queue picks judged as one pool, or null with nothing picked.</summary>
+    public RouletteAdvice? QueuePicksAdvice =>
+        Configuration.QueuePicks.Count == 0 || adviceBuilder == null
+            ? null
+            : picksAdvice ??= adviceBuilder.Build(
+                adviceBuilder.PoolOf("Your picks", Configuration.QueuePicks), Ownership.Current, Configuration);
+
+    /// <summary>
+    /// The panel beside the Duty Finder: what is ticked there as one pool, then every roulette. Null
+    /// while there is no Duty Finder up.
+    /// </summary>
+    /// <remarks>
+    /// A new list whenever the ticks or the roulette advice change and the same one otherwise, so the
+    /// native panel can tell a rebuild is due by reference alone.
+    /// </remarks>
+    public IReadOnlyList<RouletteAdvice>? DutyFinderAdvice
+    {
+        get
+        {
+            if (DutyFinder.Resolve() is not { } selected || adviceBuilder == null)
+                return null;
+
+            var roulettes = Roulettes;
+            if (finderAdvice == null || !ReferenceEquals(finderFrom, selected) ||
+                !ReferenceEquals(finderRoulettes, roulettes))
+            {
+                finderFrom = selected;
+                finderRoulettes = roulettes;
+                finderAdvice = selected.Count == 0
+                    ? roulettes
+                    : [adviceBuilder.Build(
+                        adviceBuilder.PoolOf("Selected duties", selected), Ownership.Current, Configuration),
+                       .. roulettes];
+            }
+
+            return finderAdvice;
+        }
+    }
+
     public uint SelectedTerritory => pinnedTerritory ?? currentTerritory;
 
     /// <summary>Where the player actually is, as opposed to whichever duty is being looked at.</summary>
@@ -346,6 +393,22 @@ public sealed class Plugin : IDalamudPlugin
     public void ShowDutyPicker(string filter) => ui.OpenDutyPicker(filter);
 
     public void InvalidateReport() => reportDirty = true;
+
+    /// <summary>Adds a duty to the queue picks, or takes it out if it is already there.</summary>
+    public void ToggleQueuePick(uint territoryId)
+    {
+        var picks = Configuration.QueuePicks;
+        if (!picks.Remove(territoryId))
+        {
+            if (picks.Count >= Configuration.MaxQueuePicks)
+                return;
+
+            picks.Add(territoryId);
+        }
+
+        Configuration.Save();
+        picksAdvice = null;
+    }
 
     public void ToggleConfigUi() => ui.ToggleConfig();
 
@@ -475,6 +538,7 @@ public sealed class Plugin : IDalamudPlugin
         // snapshot read a different way. Dropped rather than rebuilt, so a pinned duty does
         // not pay for a sweep the window will not draw.
         advice = null;
+        picksAdvice = null;
 
         if (report == null || autoOpenForTerritory != SelectedTerritory)
             return;

@@ -10,7 +10,7 @@ using KamiToolKit.Nodes;
 
 namespace DungeonDrip.Native;
 
-/// <summary>The loot companion as a game window, beside the Need/Greed roll.</summary>
+/// <summary>A companion as a game window: beside the Need/Greed roll, or beside the Duty Finder.</summary>
 /// <remarks>
 /// <b>The one surface where being a game window is a straightforward improvement rather than a
 /// trade.</b> The overlay auto-resizes, and its own remarks say why that is uncomfortable: a roll is
@@ -25,19 +25,9 @@ namespace DungeonDrip.Native;
 /// No scroll area either. A roll is at most a handful of rows by the game's own limit, so a scroll
 /// bar would be furniture that never moves - and one more thing to reach for under a countdown.
 /// </remarks>
-internal sealed unsafe class LootCompanionAddon : IDisposable
+internal sealed unsafe class CompanionAddon : IDisposable
 {
-    /// <summary>
-    /// The window's width, which is fixed rather than measured.
-    /// </summary>
-    /// <remarks>
-    /// Wide enough for the longest item names, because the alternative is worse here than anywhere
-    /// else: a name cut short is a name that has to be read off the roll window instead, which is
-    /// the work this exists to save.
-    /// </remarks>
-    private const float Width = 280f;
-
-    private readonly Plugin plugin;
+    private readonly CompanionSpec spec;
     private readonly Companion addon;
     private readonly NativeContextMenu menu;
     private readonly GlyphTextures glyphs;
@@ -52,21 +42,21 @@ internal sealed unsafe class LootCompanionAddon : IDisposable
     /// </remarks>
     private readonly HeaderState headers;
 
-    private IReadOnlyList<LootRoll>? builtFrom;
+    private object? builtFrom;
     private VerticalListNode? builtInto;
 
-    public LootCompanionAddon(Plugin plugin, GlyphTextures glyphs)
+    public CompanionAddon(Plugin plugin, GlyphTextures glyphs, CompanionSpec spec)
     {
-        this.plugin = plugin;
+        this.spec = spec;
         this.glyphs = glyphs;
         menu = new NativeContextMenu(plugin);
         headers = new HeaderState(plugin.Configuration);
 
         addon = new Companion
         {
-            InternalName = "DungeonDripLoot",
-            Title = "Still needed",
-            Size = new Vector2(Width, 200f),
+            InternalName = spec.InternalName,
+            Title = spec.Title,
+            Size = new Vector2(spec.Width, 200f),
 
             // Placed against the roll window every tick, so there is no remembered position to
             // restore and leaving this on would fight the anchoring.
@@ -86,9 +76,9 @@ internal sealed unsafe class LootCompanionAddon : IDisposable
 
     private void OnUpdate(Dalamud.Plugin.Services.IFramework framework)
     {
-        var rolls = plugin.Loot.Resolve();
+        var key = spec.Key();
 
-        if (rolls == null)
+        if (key == null)
         {
             if (addon.IsOpen)
                 addon.Close();
@@ -105,11 +95,11 @@ internal sealed unsafe class LootCompanionAddon : IDisposable
         // Watching the node as well as the rows, because closing an addon frees the whole tree: a
         // roll that ends and starts again on the same items has somewhere new to draw and nothing
         // else would say so.
-        if (!ReferenceEquals(builtInto, list) || !ReferenceEquals(builtFrom, rolls))
+        if (!ReferenceEquals(builtInto, list) || !ReferenceEquals(builtFrom, key))
         {
             builtInto = list;
-            builtFrom = rolls;
-            Rebuild(list, rolls);
+            builtFrom = key;
+            Rebuild(list, key);
         }
 
         Anchor();
@@ -120,16 +110,16 @@ internal sealed unsafe class LootCompanionAddon : IDisposable
     /// fixed sizing an improvement rather than a compromise: the contents of a roll do not change
     /// while it runs, so sizing to them cannot move anything under a pointer.
     /// </remarks>
-    private void Rebuild(VerticalListNode list, IReadOnlyList<LootRoll> rolls)
+    private void Rebuild(VerticalListNode list, object key)
     {
-        var built = LootCompanionPresenter.Build(rolls, plugin.Ownership);
+        var built = spec.Build(key);
 
         NativeRenderer.Fill(menu, glyphs, headers, list, built, reservedRight: 0f, () => { });
 
         // Measured rather than counted. A warning line and a rolled row are not the same height, so
         // a count of nodes times a constant is right only for a list with nothing to warn about -
         // which is the common case, and so the one where the error would go unnoticed.
-        addon.SetWindowSize(Width, addon.ChromeHeight + list.Height);
+        addon.SetWindowSize(spec.Width, addon.ChromeHeight + list.Height);
         addon.Relayout();
     }
 
@@ -140,7 +130,7 @@ internal sealed unsafe class LootCompanionAddon : IDisposable
     /// </remarks>
     private void Anchor()
     {
-        var unit = Plugin.GameGui.GetAddonByName<AtkUnitBase>(LootRollWatcher.AddonName);
+        var unit = Plugin.GameGui.GetAddonByName<AtkUnitBase>(spec.AnchorAddon);
         if (unit == null)
             return;
 
@@ -149,7 +139,7 @@ internal sealed unsafe class LootCompanionAddon : IDisposable
 
         addon.SetWindowPosition(AddonAnchor.Beside(
             new Vector2(unit->X, unit->Y), unit->GetScaledWidth(true),
-            plugin.Configuration.LootCompanionSide, addon.Size, display));
+            spec.Side(), addon.Size, display));
     }
 
     private void OnGlyphsReady() => builtFrom = null;

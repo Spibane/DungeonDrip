@@ -471,6 +471,17 @@ public class ConfigWindow : Window
             }
         }
 
+        SectionHeading("Duty Finder");
+
+        var finder = configuration.ShowDutyFinderPanel;
+        if (UiParts.Toggle("Show which role to queue as beside the Duty Finder", ref finder,
+                "A panel pinned to the side of the Duty Finder. It judges the duties you have ticked\n" +
+                "together, then every roulette, by how much uncollected gear each role can roll Need on."))
+        {
+            configuration.ShowDutyFinderPanel = finder;
+            changed = true;
+        }
+
         DrawSharedSettingsNote();
         return changed;
     }
